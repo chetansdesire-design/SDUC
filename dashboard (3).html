@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>URBAN CASA | Store Overview</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a live control room for the store owner, bright and confident
+   IDEA: an airport departures board: who is next, what just happened, what is late
+   PICTURE: coloured live KPI tiles, the "next to attend" card, live feed
+   COLOUR and TYPE: indigo, emerald, amber, rose, cyan on a cool white / deep navy; Plus Jakarta Sans + Inter
+   LAYOUT: KPI row, department panels in a grid, scorecard and live feed below */
+:root{--bg:#f4f6fb;--panel:#ffffff;--ink:#0f172a;--dim:#64748b;--rule:#e6e9f2;--soft:#f1f4fa;--accent:#4f46e5;--accent-soft:#eef2ff;--good:#059669;--good-soft:#ecfdf5;--bad:#e11d48;--bad-soft:#fff1f2;--warn:#d97706;--warn-soft:#fffbeb;--miss:#cbd5e1;--shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px rgba(15,23,42,.06);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0a0f1e;--panel:#111a2e;--ink:#e6eaf5;--dim:#94a3b8;--rule:#1f2a44;--soft:#16213a;--accent:#818cf8;--accent-soft:#1e2350;--good:#34d399;--good-soft:#0f2a24;--bad:#fb7185;--bad-soft:#3a1424;--warn:#fbbf24;--warn-soft:#33260c;--miss:#334155;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0a0f1e;--panel:#111a2e;--ink:#e6eaf5;--dim:#94a3b8;--rule:#1f2a44;--soft:#16213a;--accent:#818cf8;--accent-soft:#1e2350;--good:#34d399;--good-soft:#0f2a24;--bad:#fb7185;--bad-soft:#3a1424;--warn:#fbbf24;--warn-soft:#33260c;--miss:#334155;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.kv,.nn,.big b{font-family:'Plus Jakarta Sans',Inter,sans-serif}
+h1{font-size:clamp(17px,1.6vw,21px);margin:0;line-height:1.1;font-weight:800;letter-spacing:.08em}
+.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tagline{font-size:13px;font-weight:600;color:var(--dim);padding-left:10px;border-left:2px solid var(--rule)}
+#gate h1{font-size:26px}
+h2{font-size:17px;margin:0;font-weight:700}
+.wrap{max-width:1920px;margin:0 auto;padding:12px max(1.5vw,12px) 40px}
+header.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.sub{color:var(--dim);font-size:13px;margin-top:3px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.live{display:inline-flex;align-items:center;gap:6px;background:var(--good-soft);color:var(--good);font-weight:700;font-size:12px;padding:3px 10px;border-radius:999px}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--good);animation:pulse 1.6s infinite}
+.live.off{background:var(--bad-soft);color:var(--bad)}.live.off::before{background:var(--bad);animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--good) 60%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ctl label{font-size:13px;color:var(--dim);display:flex;gap:6px;align-items:center}
+input,button{font:inherit;font-size:15px;color:var(--ink)}
+input[type=month],input[type=password]{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:8px 12px;min-height:40px}
+button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:8px 16px;min-height:42px;font-weight:600;cursor:pointer}
+button.ghost{background:var(--panel);color:var(--dim);border:1px solid var(--rule)}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px}
+.dots{display:flex;gap:8px;font-size:13px;color:var(--dim);flex-wrap:wrap}
+.dots a{color:var(--ink);text-decoration:none;font-weight:600;background:var(--panel);border:1px solid var(--rule);border-radius:999px;padding:7px 12px;min-height:36px;display:inline-flex;align-items:center;transition:border-color .15s,color .15s}
+.dots a:hover{border-color:var(--accent);color:var(--accent)}
+.dot::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--miss)}
+.dot.ok::before{background:var(--good)}.dot.err::before{background:var(--bad)}
+
+/* KPI tiles */
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.kpi{position:relative;overflow:hidden;border-radius:16px;padding:12px 15px;color:#fff;cursor:pointer;box-shadow:var(--shadow);transition:transform .15s ease,box-shadow .15s ease;text-align:left;min-height:104px;display:flex;flex-direction:column}
+.kpi:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(15,23,42,.16)}
+.kpi::after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12)}
+.k-walk{background:linear-gradient(135deg,#4f46e5,#2563eb)}
+.k-sales{background:linear-gradient(135deg,#059669,#10b981)}
+.k-del{background:linear-gradient(135deg,#ea580c,#f59e0b)}
+.k-comp{background:linear-gradient(135deg,#e11d48,#f43f5e)}
+.k-pay{background:linear-gradient(135deg,#0891b2,#06b6d4)}
+.kl{font-size:13px;font-weight:600;opacity:.9}
+.kv{font-size:clamp(24px,2.2vw,34px);font-weight:800;line-height:1.1;margin:4px 0 3px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ks{font-size:13px;opacity:.92;margin-top:auto}
+.kpi .open{position:absolute;right:14px;top:12px;font-size:12px;opacity:.85;z-index:1}
+.kpi.alert{animation:glow 2s infinite}
+@keyframes glow{50%{box-shadow:0 0 0 4px rgba(255,255,255,.0),0 0 26px rgba(225,29,72,.55)}}
+.bump{animation:bump .7s ease}
+@keyframes bump{0%{transform:scale(1)}30%{transform:scale(1.06)}100%{transform:scale(1)}}
+
+/* panels */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));gap:12px}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow);container-type:inline-size}
+.wide{grid-column:1/-1}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ph a{font-size:13px;color:var(--accent);font-weight:600;text-decoration:none}
+.chip-h{display:inline-flex;align-items:center;gap:8px}
+.ico{width:30px;height:30px;border-radius:9px;display:inline-grid;place-items:center;color:#fff;font-weight:800;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.st{background:var(--soft);border-radius:12px;padding:10px 12px;cursor:pointer;border:1px solid transparent;transition:border-color .15s,transform .15s;text-align:left;color:var(--ink);min-height:0}
+.st:hover{border-color:var(--accent);transform:translateY(-2px)}
+.st b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.2;font-family:'Plus Jakarta Sans',Inter,sans-serif}
+.st span{font-size:13px;color:var(--dim)}
+.st.bad{background:var(--bad-soft)}.st.bad b{color:var(--bad)}
+.st.good b{color:var(--good)}
+
+/* next to attend */
+.walk-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:12px}
+@container (max-width:620px){.walk-grid{grid-template-columns:1fr}}
+@container (max-width:420px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.next{background:linear-gradient(135deg,#4f46e5,#2563eb);color:#fff;border-radius:16px;padding:16px;cursor:pointer;position:relative;overflow:hidden}
+.next::after{content:"";position:absolute;right:-40px;bottom:-40px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.1)}
+.nl{font-size:12px;font-weight:700;opacity:.85;display:flex;align-items:center;gap:6px}
+.nl::before{content:"";width:8px;height:8px;border-radius:50%;background:#a7f3d0;animation:pulse 1.6s infinite}
+.nn{font-size:clamp(26px,3vw,38px);font-weight:800;line-height:1.1;margin:6px 0 2px;text-transform:capitalize;letter-spacing:-.02em}
+.nt{font-size:14px;opacity:.9;text-transform:capitalize}
+.qlist{display:flex;flex-direction:column;gap:6px;margin-top:12px;position:relative;z-index:1}
+.qrow{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.14);border-radius:10px;padding:6px 10px;font-size:13px}
+.qrow b{text-transform:capitalize}
+.qrow .qs{margin-left:auto;font-size:12px;opacity:.9;white-space:nowrap}
+.qp{width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.25);display:grid;place-items:center;font-weight:800;font-size:12px;flex:none}
+.qrow.first{background:rgba(255,255,255,.95);color:#1e1b4b}.qrow.first .qp{background:#10b981;color:#fff}
+.qrow.busy{background:rgba(251,191,36,.28)}.qrow.brk{opacity:.6}
+.att-h{font-size:13px;font-weight:700;color:var(--dim);margin:0 0 8px}
+.att{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.att button{background:var(--soft);color:var(--ink);border:1px solid var(--rule);border-radius:12px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:2px;min-height:0;font-weight:500;transition:border-color .15s,transform .15s}
+.att button:hover{border-color:var(--accent);transform:translateY(-2px)}
+.att .an{font-weight:700;text-transform:capitalize;font-size:14px;display:flex;justify-content:space-between;gap:6px}
+.att .ac{font-family:'Plus Jakarta Sans',Inter,sans-serif;font-size:24px;font-weight:800;color:var(--accent);line-height:1.1}
+.att .ad{font-size:12px;color:var(--dim)}
+.att .split{display:flex;height:5px;border-radius:3px;overflow:hidden;background:var(--miss);margin-top:4px}
+.att .split i{background:var(--good)}
+.att .busy-dot{width:8px;height:8px;border-radius:50%;background:var(--warn);align-self:center}
+
+.big{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.big b{font-size:clamp(30px,3vw,42px);font-weight:800;font-variant-numeric:tabular-nums;color:var(--good);letter-spacing:-.02em}
+.big span{color:var(--dim);font-size:14px}
+.prog{height:12px;background:var(--soft);border-radius:8px;overflow:hidden}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,#10b981,#06b6d4);border-radius:8px;transition:width .8s ease}
+.fig{position:relative;height:clamp(170px,24vh,240px)}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pipe button{background:var(--soft);color:var(--ink);border:1px solid transparent;border-radius:12px;padding:10px;text-align:left;min-height:0;font-weight:500;transition:border-color .15s,transform .15s}
+.pipe button:hover{border-color:var(--accent);transform:translateY(-2px)}
+.pipe b{display:block;font-size:24px;font-family:'Plus Jakarta Sans',Inter,sans-serif;font-variant-numeric:tabular-nums}
+.pipe span{font-size:12px;color:var(--dim)}
+.pipe .hot{background:var(--warn-soft)}.pipe .hot b{color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--dim);font-weight:600;padding:7px 8px;border-bottom:1px solid var(--rule)}
+td{padding:8px;border-bottom:1px solid var(--rule);vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.cap{text-transform:capitalize;font-weight:600}
+.bar{display:inline-block;width:70px;height:7px;background:var(--soft);border-radius:4px;vertical-align:middle;margin-left:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.bar.low i{background:var(--bad)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--soft);white-space:nowrap}
+.tag.bad{background:var(--bad-soft);color:var(--bad)}.tag.good{background:var(--good-soft);color:var(--good)}.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.muted{color:var(--dim);font-size:14px;margin:0}
+.red{color:var(--bad);font-weight:600}
+.scroll{overflow-x:auto}
+
+/* live feed */
+.feed{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow-y:auto}
+.fi{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;background:var(--soft);font-size:14px;animation:slidein .4s ease}
+.fi time{font-size:12px;color:var(--dim);white-space:nowrap;margin-left:auto}
+.fd{width:9px;height:9px;border-radius:50%;margin-top:6px;flex:none;background:var(--accent)}
+.fd.good{background:var(--good)}.fd.bad{background:var(--bad)}.fd.warn{background:var(--warn)}
+@keyframes slidein{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+
+/* toasts */
+#toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:60;width:min(340px,calc(100vw - 32px))}
+.toast{background:var(--panel);border:1px solid var(--rule);border-left:5px solid var(--accent);border-radius:12px;padding:10px 14px;box-shadow:0 12px 30px rgba(15,23,42,.2);font-size:14px;animation:slidein .3s ease}
+.toast.good{border-left-color:var(--good)}.toast.bad{border-left-color:var(--bad)}.toast.warn{border-left-color:var(--warn)}
+
+/* detail drawer */
+#modal{position:fixed;inset:0;background:rgba(10,15,30,.55);backdrop-filter:blur(4px);z-index:50;display:flex;justify-content:flex-end}
+#modal .box{background:var(--panel);width:min(760px,100%);height:100%;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:12px;animation:drawer .25s ease}
+@keyframes drawer{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+#modal .mh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;position:sticky;top:-20px;background:var(--panel);padding:4px 0 8px;z-index:1}
+#mSearch{width:100%;background:var(--soft);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;font-size:16px}
+
+#gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 20% 20%,#4f46e5 0,transparent 40%),radial-gradient(circle at 80% 80%,#06b6d4 0,transparent 40%),var(--bg)}
+#gate form{background:var(--panel);border:1px solid var(--rule);border-radius:20px;padding:30px;width:min(370px,100%);display:flex;flex-direction:column;gap:12px;text-align:center;box-shadow:var(--shadow)}
+#gate input{text-align:center;font-size:16px}
+#gateMsg{min-height:20px;font-size:14px;color:var(--bad);margin:0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--dim);font-size:12px}.stack td:empty{display:none}.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{display:none}}
+/* ---- screen sizes ---- */
+@media(min-width:1700px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.wide{grid-column:span 2}}
+@media(max-width:1200px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){header.top{align-items:flex-start}.ctl{width:100%}.ctl label{flex:1}.ctl input[type=month]{flex:1}}
+@media(max-width:600px){
+  .wrap{padding:10px 10px 32px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .kpis .kpi:last-child:nth-child(odd){grid-column:1/-1}
+  .kpi{min-height:92px;padding:10px 12px;border-radius:14px}.kpi .open{display:none}.ks{font-size:12px}
+  .panel{padding:12px;border-radius:14px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .att{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dots{width:100%}
+  #modal .box{padding:14px}
+  #toasts{right:8px;bottom:8px;width:calc(100vw - 16px)}
+}
+@media(max-width:600px){.hide-s{display:none}.sub{font-size:12px}}
+@media(max-width:380px){.kpis{grid-template-columns:1fr}.kpis .kpi:last-child:nth-child(odd){grid-column:auto}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{.ctl,#gate,#toasts,#modal{display:none!important}body{background:#fff}.panel,.kpi{break-inside:avoid}}
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <form id="gateForm" autocomplete="off">
+    <h1>Urban Casa</h1>
+    <p class="muted">Live admin dashboard · enter the admin password</p>
+    <input type="password" id="gatePass" placeholder="Admin password" aria-label="Admin password">
+    <button type="submit" id="gateBtn">Open dashboard</button>
+    <p id="gateMsg"></p>
+  </form>
+</div>
+
+<div id="app" class="wrap" hidden>
+  <header class="top">
+    <div>
+      <div class="brand"><h1>URBAN CASA</h1><span class="tagline">Store overview</span></div>
+      <div class="sub"><span class="live" id="live">LIVE</span><span id="sub"></span><span id="ago"></span></div>
+    </div>
+    <div class="ctl">
+      <nav class="dots" aria-label="Open department pages"><a class="dot" id="d-walk" target="_blank" rel="noopener">Walk-ins ↗</a><a class="dot" id="d-sales" target="_blank" rel="noopener">Sales ↗</a><a class="dot" id="d-disp" target="_blank" rel="noopener">Dispatch ↗</a></nav>
+      <label>Month <input type="month" id="month"></label>
+      <button class="ghost" id="logout" type="button">Log out</button>
+    </div>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <main class="grid">
+    <article class="panel">
+      <div class="ph"><span class="chip-h"><span class="ico" style="background:#4f46e5">W</span><h2>Walk-ins &amp; turn queue</h2></span><span id="l-walk"></span></div>
+      <div id="walk-top"></div>
+      <div id="walk-month"></div>
+      <div class="fig"><canvas id="c-walk" aria-label="Daily walk-ins chart"></canvas></div>
+      <div id="walk-table" class="scroll"></div>
+    </article>
+
+    <article class="panel">
+      <div class="ph"><span class="chip-h"><span class="ico" style="background:#059669">S</span><h2>Sales</h2></span><span id="l-sales"></span></div>
+      <div id="sales-top"></div>
+      <div class="fig"><canvas id="c-sales" aria-label="Month-wise sales chart"></canvas></div>
+      <div id="sales-table"></div>
+    </article>
+
+    <article class="panel">
+      <div class="ph"><span class="chip-h"><span class="ico" style="background:#ea580c">D</span><h2>Dispatch &amp; deliveries</h2></span><span id="l-disp"></span></div>
+      <div id="disp-body"></div>
+    </article>
+
+    <article class="panel">
+      <div class="ph"><span class="chip-h"><span class="ico" style="background:#e11d48">C</span><h2>Service complaints</h2></span><span id="l-comp"></span></div>
+      <div id="comp-body"></div>
+    </article>
+
+    <article class="panel">
+      <div class="ph"><span class="chip-h"><span class="ico" style="background:#0891b2">L</span><h2>Live activity</h2></span><span class="muted">since this page opened</span></div>
+      <div class="feed" id="feed"><p class="muted">Watching for new walk-ins, bills, deliveries and complaints…</p></div>
+    </article>
+
+    <article class="panel wide">
+      <div class="ph"><span class="chip-h"><span class="ico" style="background:#7c3aed">T</span><h2>Team scorecard</h2></span><span class="muted" id="team-note"></span></div>
+      <div id="team-body"></div>
+    </article>
+  </main>
+</div>
+
+<div id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="box">
+    <div class="mh"><div><h2 id="mTitle"></h2><p class="muted" id="mSub"></p></div><div style="display:flex;gap:8px"><button class="ghost" id="mBack" type="button" hidden>← Back</button><button class="ghost" id="mClose" type="button">Close</button></div></div>
+    <input type="search" id="mSearch" placeholder="Search this list" aria-label="Search this list">
+    <div id="mBody" class="scroll"></div>
+  </div>
+</div>
+<div id="toasts" aria-live="polite"></div>
+
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>
+{
+// ================= SETTINGS =================
+const CFG = {
+  walk:  { name: 'walk',  databaseURL: 'https://daily-walkins-5fa02-default-rtdb.firebaseio.com/' },
+  sales: { name: 'sales', apiKey: 'AIzaSyCkciiLP3SIrK1yNNqhs1JtlCc_c55YOOY', authDomain: 'sales-tracker-27660.app',
+           databaseURL: 'https://sales-tracker-27660-default-rtdb.firebaseio.com/', projectId: 'sales-tracker-27660',
+           appId: '1:960783153617:web:9b9fa521836b9f5ef488f0' },
+  disp:  { name: 'disp',  databaseURL: 'https://new-dispatch-approval-default-rtdb.firebaseio.com/' }
+};
+// Optional: paste the web address of each full page to show an "Open full page" link on its panel
+const LINKS = {
+  walk: 'https://chetansdesire-design.github.io/UC-Walkins/',
+  sales: 'https://chetansdesire-design.github.io/sales-tracker/',
+  disp: 'https://chetansdesire-design.github.io/New-Dispatch-Approval/',
+  comp: 'https://chetansdesire-design.github.io/New-Dispatch-Approval/'
+};
+
+// ================= HELPERS =================
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
+const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return ymd(new Date(y, m - 1, d + n)); };
+const dayNum = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], m[2] - 1, +m[3]).getTime() : NaN; };
+const daysBetween = (a, b) => Math.round((dayNum(b) - dayNum(a)) / 864e5);
+const short = v => { const a = Math.abs(v || 0), s = v < 0 ? '−' : ''; if (a >= 1e7) return s + '₹' + (a / 1e7).toFixed(2) + ' Cr'; if (a >= 1e5) return s + '₹' + (a / 1e5).toFixed(2) + ' L'; if (a >= 1e3) return s + '₹' + (a / 1e3).toFixed(1) + 'K'; return s + '₹' + Math.round(a); };
+const inr = v => (v < 0 ? '−₹' : '₹') + Math.round(Math.abs(v || 0)).toLocaleString('en-IN');
+const pct = (a, b) => b ? a / b * 100 : null;
+const fp = (v, d = 0) => v === null || !isFinite(v) ? '—' : v.toFixed(d) + '%';
+const key = s => String(s || '').trim().toLowerCase();
+const cap = s => String(s || '').replace(/\b\w/g, c => c.toUpperCase());
+const fdate = s => { const t = dayNum(s); return isNaN(t) ? '—' : new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); };
+const monthLabel = m => new Date(m + '-01T00:00').toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const bar = (p, low) => `<span class="bar${low ? ' low' : ''}"><i style="width:${Math.max(0, Math.min(100, p || 0))}%"></i></span>`;
+const stat = (label, val, open, tone) => `<button type="button" class="st${tone ? ' ' + tone : ''}" data-open="${esc(open)}"><b>${esc(val)}</b><span>${esc(label)}</span></button>`;
+const mins = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+const clock = d => d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+// ================= FIREBASE =================
+const apps = {};
+Object.keys(CFG).forEach(k => { const { name, ...c } = CFG[k]; apps[k] = firebase.initializeApp(c, name); });
+const db = k => apps[k].database();
+
+// ================= LOGIN =================
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
+async function adminPasswords() {
+  const get = (k, path) => withTimeout(db(k).ref(path).once('value'), 8000).then(s => s.val()).catch(() => undefined);
+  const [wa, sa, sl, dp] = await Promise.all([get('walk', 'settings/auth'), get('sales', 'userConfigs/admin'), get('sales', 'userConfigs/lucky'), get('disp', 'app_settings/passwords')]);
+  const pw = v => v && typeof v === 'object' ? v.password : v;
+  const security = String((wa && wa.security) || '2026'); // the walk-in security password never opens this page
+  const list = [String((wa && wa.admin) || '1996'), String(pw(sa) || 'admin789'), String(pw(sl) || '2026')];
+  if (dp && typeof dp === 'object') Object.keys(dp).filter(k => k.includes('Admin')).forEach(k => list.push(String(dp[k])));
+  else list.push('admin789');
+  return list.filter(p => p && p !== security);
+}
+async function tryLogin(p, silent) {
+  $('#gateBtn').disabled = true; $('#gateMsg').textContent = silent ? '' : 'Checking…';
+  const ok = p && (await adminPasswords()).includes(p);
+  $('#gateBtn').disabled = false;
+  if (ok) { ls.set('uc_dash_pw', p); $('#gateMsg').textContent = ''; start(); return; }
+  ls.del('uc_dash_pw');
+  if (!silent) $('#gateMsg').textContent = 'Wrong password.';
+}
+$('#gateForm').addEventListener('submit', e => { e.preventDefault(); tryLogin($('#gatePass').value.trim(), false); });
+$('#logout').addEventListener('click', () => { ls.del('uc_dash_pw'); location.reload(); });
+
+// ================= LIVE DATA =================
+const S = { walk: null, queue: [], sales: null, storeT: 5000000, indT: 1000000, disp: null, comp: null, err: {} };
+let timer = null, lastUpdate = 0;
+const schedule = () => { clearTimeout(timer); timer = setTimeout(render, 80); };
+function listen(k, path, fn, errKey) {
+  db(k).ref(path).on('value', s => { delete S.err[errKey]; fn(s.val()); lastUpdate = Date.now(); schedule(); },
+    e => { S.err[errKey] = (e && e.message) || 'error'; schedule(); });
+}
+
+// ---- live feed + toasts: compare each update with the one before ----
+const seen = {}, feed = [];
+function diff(src, rows, describe) {
+  const prev = seen[src];
+  seen[src] = new Map(rows.map(r => [r.id, r]));
+  if (!prev) return; // first load: just remember
+  rows.forEach(r => { const ev = describe(r, prev.get(r.id)); if (ev) push(ev); });
+}
+function push(ev) {
+  ev.at = new Date();
+  feed.unshift(ev); feed.length = Math.min(feed.length, 40);
+  const t = document.createElement('div');
+  t.className = 'toast ' + (ev.tone || ''); t.textContent = ev.text;
+  $('#toasts').prepend(t);
+  setTimeout(() => t.remove(), 6000);
+  while ($('#toasts').children.length > 4) $('#toasts').lastChild.remove();
+}
+
+let qRef = null, qDay = '', prevNext = null;
+function subQueue() {
+  if (qRef) qRef.off();
+  qDay = today(); prevNext = null;
+  qRef = db('walk').ref(`queue/${qDay}/order`);
+  qRef.on('value', s => {
+    const v = s.val();
+    S.queue = v ? Object.values(v).filter(Boolean) : [];
+    const nx = (S.queue.find(x => x.s === 'free') || {}).n || null;
+    if (prevNext !== null && nx && nx !== prevNext) push({ text: `Next to attend is now ${nx}`, tone: '' });
+    prevNext = nx || '';
+    lastUpdate = Date.now(); schedule();
+  }, () => {});
+}
+
+function subscribe() {
+  listen('walk', 'walkin_data', v => {
+    S.walk = Object.entries(v || {}).filter(([, e]) => e && e.date && e.salesman)
+      .map(([id, e]) => ({ id, d: String(e.date).slice(0, 10), who: key(e.salesman), b: e.status === 'Billed', time: e.time || '' }))
+      .sort((a, b) => a.id.localeCompare(b.id));
+    diff('walk', S.walk, (r, old) => !old && r.d === today() ? { text: `Walk-in: ${cap(r.who)} ${r.b ? 'billed the customer' : 'missed the customer'}`, tone: r.b ? 'good' : 'bad' } : null);
+  }, 'walk');
+  subQueue();
+  listen('sales', 'sales', v => {
+    S.sales = Object.entries(v || {}).filter(([, e]) => e && e.date).map(([id, e]) => {
+      const amt = Number(e.amount) || 0;
+      return { id, d: String(e.date), who: key(e.salesman), amt, qty: Number(e.qty) || 0, bill: String(e.billNo || ''), prod: String(e.product || 'N/A'), cust: String(e.customer || ''), cn: e.type === 'credit_note' || amt < 0 };
+    });
+    diff('sales', S.sales, (r, old) => !old ? { text: r.cn ? `Credit note ${short(r.amt)} · ${cap(r.who)} · ${r.cust}` : `New bill ${short(r.amt)} · ${r.prod} · ${cap(r.who)}`, tone: r.cn ? 'bad' : 'good' } : null);
+  }, 'sales');
+  listen('sales', 'settings/storeTarget', v => { if (Number(v) > 0) S.storeT = Number(v); }, 'salesT');
+  listen('sales', 'settings/individualTarget', v => { if (Number(v) > 0) S.indT = Number(v); }, 'salesI');
+  listen('disp', 'dispatch_records', v => {
+    S.disp = Object.entries(v || {}).map(([id, e]) => {
+      e = e || {};
+      let bal = 0;
+      if (e.payPending === 'YES' && !e.payReceived) {
+        bal = Number(e.payAmount) || 0;
+        if (e.transactions) Object.values(e.transactions).forEach(t => { bal -= Number(t && t.amount) || 0; });
+        bal = Math.max(0, bal);
+      }
+      return { id, name: e.name || '', phone: e.phone || '', bill: e.billNo || '', area: e.loc || '', exec: key(e.exec), qty: e.qty || '', d: String(e.date || ''), done: e.statusText === 'DELIVERED', st: e.statusText || 'NEW', ok: !!e.approved, dd: String(e.deliveredDate || e.date || ''), amt: Number(e.payAmount) || 0, bal };
+    });
+    diff('disp', S.disp, (r, old) => {
+      if (!old) return { text: `New dispatch order: ${r.name}${r.area ? ' · ' + r.area : ''}`, tone: '' };
+      if (r.done && !old.done) return { text: `Delivered: ${r.name}${r.bill ? ' · bill ' + r.bill : ''}`, tone: 'good' };
+      if (old.bal > r.bal) return { text: `Payment received ${short(old.bal - r.bal)} · ${r.name}`, tone: 'good' };
+      return null;
+    });
+  }, 'disp');
+  listen('disp', 'complaints_records', v => {
+    S.comp = Object.entries(v || {}).map(([id, e]) => {
+      e = e || {};
+      const rd = e.resolvedDate ? new Date(e.resolvedDate) : null;
+      return { id, t: e.ticketNo || '', name: e.name || '', phone: e.phone || '', area: e.loc || '', det: e.details || '', d: String(e.date || ''), st: e.statusText || 'NEW', rd: rd && !isNaN(rd) ? ymd(rd) : '' };
+    });
+    diff('comp', S.comp, (r, old) => {
+      if (!old) return { text: `New complaint ${r.t}: ${r.name} · ${r.det}`, tone: 'bad' };
+      if (r.st !== old.st && r.st === 'AWAITING APPROVAL') return { text: `Complaint ${r.t} is waiting for your approval`, tone: 'warn' };
+      if (r.st !== old.st && r.st === 'RESOLVED') return { text: `Complaint ${r.t} resolved · ${r.name}`, tone: 'good' };
+      return null;
+    });
+  }, 'comp');
+}
+
+// ================= CALCULATIONS =================
+const cnt = a => { const n = a.length, b = a.filter(x => x.b).length; return { n, b, x: n - b, conv: pct(b, n) }; };
+function walkCalc(T, M) {
+  if (!S.walk) return null;
+  const m = S.walk.filter(w => w.d.startsWith(M)), t = S.walk.filter(w => w.d === T), per = {}, tper = {};
+  m.forEach(w => (per[w.who] = per[w.who] || []).push(w));
+  t.forEach(w => (tper[w.who] = tper[w.who] || []).push(w));
+  S.queue.forEach(x => { const k = key(x.n); if (!tper[k]) tper[k] = []; });
+  const people = Object.entries(per).map(([who, a]) => ({ who, ...cnt(a) })).sort((a, b) => (b.conv ?? -1) - (a.conv ?? -1) || b.n - a.n);
+  const todayPeople = Object.entries(tper).map(([who, a]) => ({ who, ...cnt(a), last: a.length ? a[a.length - 1].time : '' })).sort((a, b) => b.n - a.n || a.who.localeCompare(b.who));
+  const [y, mo] = M.split('-').map(Number), dim = new Date(y, mo, 0).getDate();
+  const days = Array.from({ length: dim }, (_, i) => cnt(m.filter(w => w.d === `${M}-${pad(i + 1)}`)));
+  return { today: cnt(t), month: cnt(m), people, todayPeople, days };
+}
+const docKey = s => s.bill + '_' + s.d + '_' + s.who + (s.cn ? '_cn' : '');
+function groupBills(rows) {
+  const g = {};
+  rows.forEach(s => { const o = g[docKey(s)] = g[docKey(s)] || { d: s.d, bill: s.bill, cust: s.cust, who: s.who, cn: s.cn, amt: 0, qty: 0, prods: [] }; o.amt += s.amt; o.qty += s.qty; o.prods.push(s.prod); });
+  return Object.values(g).sort((a, b) => b.d.localeCompare(a.d));
+}
+function salesCalc(M) {
+  if (!S.sales) return null;
+  const [y, mo] = M.split('-').map(Number), prevM = ymd(new Date(y, mo - 2, 1)).slice(0, 7);
+  const sum = a => a.reduce((t, s) => t + s.amt, 0);
+  const m = S.sales.filter(s => s.d.startsWith(M));
+  const net = sum(m), prev = sum(S.sales.filter(s => s.d.startsWith(prevM)));
+  const cnRows = m.filter(s => s.cn), per = {}, pr = {};
+  m.forEach(s => {
+    const o = per[s.who] = per[s.who] || { who: s.who, amt: 0, inv: new Set() };
+    o.amt += s.amt; if (!s.cn) o.inv.add(docKey(s));
+    const p = pr[s.prod] = pr[s.prod] || { amt: 0, qty: 0 }; p.amt += s.amt; p.qty += s.qty;
+  });
+  return {
+    net, prev, y, tp: pct(net, S.storeT), gap: Math.max(0, S.storeT - net),
+    inv: new Set(m.filter(s => !s.cn).map(docKey)).size, qty: m.reduce((t, s) => t + s.qty, 0),
+    cnAmt: -sum(cnRows), cnCount: new Set(cnRows.map(docKey)).size,
+    todayNet: sum(S.sales.filter(s => s.d === today())),
+    people: Object.values(per).map(o => ({ who: o.who, amt: o.amt, inv: o.inv.size, tp: pct(o.amt, S.indT) })).sort((a, b) => b.amt - a.amt),
+    prods: Object.entries(pr).sort((a, b) => b[1].amt - a[1].amt).slice(0, 5),
+    year: Array.from({ length: 12 }, (_, i) => sum(S.sales.filter(s => s.d.startsWith(`${y}-${pad(i + 1)}`))))
+  };
+}
+const DISP_SETS = {
+  open: (T) => S.disp.filter(x => !x.done),
+  due: (T) => S.disp.filter(x => !x.done && x.d === T),
+  tom: (T) => S.disp.filter(x => !x.done && x.d === addDays(T, 1)),
+  late: (T) => S.disp.filter(x => !x.done && x.d && x.d < T),
+  packing: () => S.disp.filter(x => !x.done && x.st === 'NEW'),
+  unappr: () => S.disp.filter(x => !x.done && x.st === 'PENDING' && !x.ok),
+  ready: () => S.disp.filter(x => !x.done && x.st === 'PENDING' && x.ok),
+  delivered: (T, M) => S.disp.filter(x => x.done && x.dd.startsWith(M)),
+  pay: () => S.disp.filter(x => x.bal > 0)
+};
+function dispCalc(T, M) {
+  if (!S.disp) return null;
+  const r = {}; Object.keys(DISP_SETS).forEach(k => r[k] = DISP_SETS[k](T, M));
+  r.byExec = {}; r.open.forEach(x => { if (x.exec) r.byExec[x.exec] = (r.byExec[x.exec] || 0) + 1; });
+  r.balAmt = r.pay.reduce((t, x) => t + x.bal, 0);
+  r.list = [...r.late, ...r.due].sort((a, b) => a.d.localeCompare(b.d)).slice(0, 8);
+  return r;
+}
+const COMP_SETS = {
+  un: () => S.comp.filter(c => c.st !== 'RESOLVED'),
+  open: () => S.comp.filter(c => c.st === 'NEW'),
+  prog: () => S.comp.filter(c => c.st === 'IN PROGRESS'),
+  wait: () => S.comp.filter(c => c.st === 'AWAITING APPROVAL'),
+  res: (T, M) => S.comp.filter(c => c.st === 'RESOLVED' && (c.rd || c.d).startsWith(M)),
+  logged: (T, M) => S.comp.filter(c => c.d.startsWith(M))
+};
+function compCalc(T, M) {
+  if (!S.comp) return null;
+  const r = {}; Object.keys(COMP_SETS).forEach(k => r[k] = COMP_SETS[k](T, M));
+  const took = r.res.filter(c => c.rd && c.d).map(c => daysBetween(c.d, c.rd)).filter(n => n >= 0);
+  r.avg = took.length ? took.reduce((a, b) => a + b, 0) / took.length : null;
+  r.list = r.un.slice().sort((a, b) => a.d.localeCompare(b.d)).slice(0, 8).map(c => ({ ...c, age: daysBetween(c.d, T) }));
+  return r;
+}
+
+// ================= DETAIL DRAWER (opens when a card is clicked) =================
+const thead = cols => `<thead><tr>${cols.map(c => `<th${c[1] ? ' class="n"' : ''}>${esc(c[0])}</th>`).join('')}</tr></thead>`;
+const tbl = (cols, rows, emptyText) => rows.length ? `<table class="stack">${thead(cols)}<tbody>${rows.join('')}</tbody></table>` : `<p class="muted">${esc(emptyText || 'Nothing to show.')}</p>`;
+const dispStatus = x => x.done ? `<span class="tag good">Delivered ${esc(fdate(x.dd))}</span>` : x.st === 'NEW' ? '<span class="tag warn">Packing</span>' : x.ok ? '<span class="tag">Ready</span>' : '<span class="tag bad">Waiting approval</span>';
+const compLbl = { 'NEW': ['Not started', 'bad'], 'IN PROGRESS': ['In progress', 'warn'], 'AWAITING APPROVAL': ['Needs your approval', 'bad'], 'RESOLVED': ['Resolved', 'good'] };
+const walkRows = list => list.slice().reverse().map(w => `<tr><td>${esc(fdate(w.d))} <span class="muted">${esc(w.time)}</span></td><td class="cap">${esc(w.who)}</td><td>${w.b ? '<span class="tag good">Billed</span>' : '<span class="tag bad">Missed</span>'}</td></tr>`);
+const billRows = (list, showWho) => groupBills(list).map(b => `<tr><td>${esc(fdate(b.d))}</td><td><b>${esc(b.bill || '—')}</b>${b.cn ? ' <span class="tag bad">Credit note</span>' : ''}</td><td>${esc(b.cust || '—')}<br><span class="muted">${esc([...new Set(b.prods)].join(', '))}</span></td>${showWho ? `<td class="cap">${esc(b.who)}</td>` : ''}<td class="n">${b.qty}</td><td class="n"><span class="${b.amt < 0 ? 'red' : ''}">${esc(inr(b.amt))}</span></td></tr>`);
+const billCols = showWho => [['Date'], ['Bill'], ['Customer / products'], ...(showWho ? [['Salesman']] : []), ['Qty', 1], ['Amount', 1]];
+const dispRows = list => list.slice().sort((a, b) => a.d.localeCompare(b.d)).map(x => { const late = !x.done && x.d && x.d < today() ? daysBetween(x.d, today()) : 0; return `<tr><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.phone || '')}</span></td><td>${esc(x.bill || '—')}</td><td class="cap">${esc(x.exec || '—')}</td><td>${esc(x.area || '—')}</td><td>${esc(fdate(x.d))}${late ? ` <span class="tag bad">${late} d late</span>` : ''}</td><td>${dispStatus(x)}</td><td class="n">${x.bal ? esc(inr(x.bal)) : '—'}</td></tr>`; });
+const dispCols = [['Customer'], ['Bill'], ['Exec'], ['Area'], ['Bill date'], ['Status'], ['Balance', 1]];
+const compRows = list => list.slice().sort((a, b) => a.d.localeCompare(b.d)).map(c => { const l = compLbl[c.st] || [c.st, '']; const age = c.st === 'RESOLVED' ? '' : daysBetween(c.d, today()); return `<tr><td><b>${esc(c.t || '—')}</b><br><span class="muted">${esc(fdate(c.d))}</span></td><td><b>${esc(c.name)}</b><br><span class="muted">${esc(c.phone)} ${esc(c.area)}</span></td><td>${esc(c.det || '—')}</td><td class="n">${age === '' || isNaN(age) ? (c.rd ? esc(fdate(c.rd)) : '—') : `<span class="${age > 7 ? 'red' : ''}">${age} d</span>`}</td><td><span class="tag ${l[1]}">${esc(l[0])}</span></td></tr>`; });
+const compCols = [['Ticket'], ['Customer'], ['Issue'], ['Age', 1], ['Status']];
+
+const DETAIL = {
+  'walk-today': (T) => { const l = S.walk.filter(w => w.d === T), c = cnt(l); return { title: 'Walk-ins today', sub: `${c.n} walk-ins · ${c.b} billed · ${c.x} missed · ${fp(c.conv)} converted`, html: tbl([['Date / time'], ['Salesman'], ['Result']], walkRows(l), 'No walk-ins logged today yet.') }; },
+  'walk-month': (T, M, f) => { let l = S.walk.filter(w => w.d.startsWith(M)); if (f === 'billed') l = l.filter(w => w.b); if (f === 'missed') l = l.filter(w => !w.b); return { title: `Walk-ins${f ? ' · ' + f : ''}, ${monthLabel(M)}`, sub: `${l.length} entries`, html: tbl([['Date / time'], ['Salesman'], ['Result']], walkRows(l)) }; },
+  'walk-person': (T, M, who) => {
+    const l = S.walk.filter(w => w.who === who && w.d.startsWith(M)), t = cnt(S.walk.filter(w => w.who === who && w.d === T)), c = cnt(l);
+    return { title: cap(who), sub: `Today ${t.n} customers (${t.b} billed, ${t.x} missed) · ${monthLabel(M)}: ${c.n} walk-ins, ${fp(c.conv, 1)} converted`, html: tbl([['Date / time'], ['Salesman'], ['Result']], walkRows(l), 'No walk-ins this month.') };
+  },
+  'queue': () => {
+    let p = 0;
+    const rows = S.queue.map(x => { if (x.s === 'free') p++; return `<tr><td>${x.s === 'free' ? p : '—'}</td><td class="cap"><b>${esc(x.n)}</b></td><td>${x.s === 'free' ? (p === 1 ? '<span class="tag good">Next to attend</span>' : `<span class="tag">Waiting · ${p - 1} ahead</span>`) : x.s === 'busy' ? `<span class="tag warn">With customer${x.t ? ' · ' + esc(mins(x.t)) : ''}</span> ${x.ack ? '<span class="tag good">Attending</span>' : '<span class="tag bad">Alerted, not yet swiped</span>'}` : '<span class="tag">On break</span>'}</td></tr>`; });
+    return { title: 'Turn queue today', sub: 'Order in which salesmen will get the next customer', html: tbl([['#'], ['Salesman'], ['Status']], rows, 'No salesman has checked in today.') };
+  },
+  'sales-people': (T, M) => {
+    const l = S.sales.filter(s => s.d.startsWith(M)), per = {};
+    l.forEach(s => { const o = per[s.who] = per[s.who] || { amt: 0, qty: 0, inv: new Set(), cn: 0, today: 0 }; o.amt += s.amt; o.qty += s.qty; if (s.cn) o.cn += -s.amt; else o.inv.add(docKey(s)); if (s.d === T) o.today += s.amt; });
+    const rows = Object.entries(per).sort((a, b) => b[1].amt - a[1].amt).map(([who, o]) => { const tp = pct(o.amt, S.indT); return `<tr class="click" data-open="sales-person:${esc(who)}" tabindex="0"><td class="cap">${esc(who)}</td><td class="n"><b>${esc(inr(o.amt))}</b></td><td class="n"><span class="${tp < 80 ? 'red' : ''}">${fp(tp)}</span>${bar(tp, tp < 80)}</td><td class="n">${o.inv.size}</td><td class="n">${o.qty}</td><td class="n">${o.cn ? `<span class="red">${esc(inr(o.cn))}</span>` : '—'}</td><td class="n">${o.today ? esc(inr(o.today)) : '—'}</td></tr>`; });
+    const net = l.reduce((t, s) => t + s.amt, 0);
+    return { title: `Salesman-wise sales, ${monthLabel(M)}`, sub: `Store net ${inr(net)} · ${fp(pct(net, S.storeT), 1)} of ${short(S.storeT)} target · individual target ${short(S.indT)} · tap a name for their bills`, html: tbl([['Salesman'], ['Net sales', 1], ['Of target', 1], ['Invoices', 1], ['Items', 1], ['Credit notes', 1], ['Today', 1]], rows, 'No sales this month.') };
+  },
+  'sales-products': (T, M) => {
+    const l = S.sales.filter(s => s.d.startsWith(M)), pr = {};
+    l.forEach(s => { const o = pr[s.prod] = pr[s.prod] || { qty: 0, amt: 0, ret: 0, bills: new Set() }; o.qty += s.qty; o.amt += s.amt; if (s.cn) o.ret += -s.qty; else o.bills.add(docKey(s)); });
+    const total = l.reduce((t, s) => t + s.amt, 0), qty = l.reduce((t, s) => t + s.qty, 0);
+    const rows = Object.entries(pr).sort((a, b) => b[1].amt - a[1].amt).map(([p, o]) => { const sh = pct(o.amt, total); return `<tr class="click" data-open="sales-prod:${esc(p)}" tabindex="0"><td><b>${esc(p)}</b></td><td class="n"><b>${o.qty}</b></td><td class="n">${o.ret ? `<span class="red">${o.ret}</span>` : '—'}</td><td class="n">${o.bills.size}</td><td class="n">${esc(inr(o.amt))}</td><td class="n">${fp(sh, 1)}${bar(sh)}</td></tr>`; });
+    return { title: `Products sold, ${monthLabel(M)}`, sub: `${qty} items (net) · ${inr(total)} revenue · tap a product for its bills`, html: tbl([['Product'], ['Qty sold (net)', 1], ['Returned', 1], ['Bills', 1], ['Revenue', 1], ['Share', 1]], rows, 'No products sold this month.') };
+  },
+  'sales-month': (T, M) => { const l = S.sales.filter(s => s.d.startsWith(M)); return { title: `Bills, ${monthLabel(M)}`, sub: `Net ${inr(l.reduce((t, s) => t + s.amt, 0))}`, html: tbl(billCols(true), billRows(l, true)) }; },
+  'sales-today': (T) => { const l = S.sales.filter(s => s.d === T); return { title: 'Bills today', sub: `Net ${inr(l.reduce((t, s) => t + s.amt, 0))}`, html: tbl(billCols(true), billRows(l, true), 'No bills entered today yet.') }; },
+  'sales-inv': (T, M) => { const l = S.sales.filter(s => s.d.startsWith(M) && !s.cn); return { title: `Invoices, ${monthLabel(M)}`, sub: '', html: tbl(billCols(true), billRows(l, true)) }; },
+  'sales-cn': (T, M) => { const l = S.sales.filter(s => s.d.startsWith(M) && s.cn); return { title: `Credit notes, ${monthLabel(M)}`, sub: `Total ${inr(-l.reduce((t, s) => t + s.amt, 0))}`, html: tbl(billCols(true), billRows(l, true), 'No credit notes this month.') }; },
+  'sales-person': (T, M, who) => { const l = S.sales.filter(s => s.who === who && s.d.startsWith(M)), net = l.reduce((t, s) => t + s.amt, 0); return { title: cap(who) + ' · sales', sub: `${monthLabel(M)}: ${inr(net)} · ${fp(pct(net, S.indT))} of ${short(S.indT)} target`, html: tbl(billCols(false), billRows(l, false), 'No bills this month.') }; },
+  'sales-prod': (T, M, p) => { const l = S.sales.filter(s => s.prod === p && s.d.startsWith(M)); return { title: p, sub: monthLabel(M), html: tbl(billCols(true), billRows(l, true)) }; },
+  'disp': (T, M, k) => { const names = { open: 'All open orders', due: 'Deliveries due today', tom: 'Deliveries due tomorrow', late: 'Overdue deliveries', packing: 'Packing pending', unappr: 'Waiting for approval', ready: 'Ready to dispatch', delivered: `Delivered in ${monthLabel(M)}`, pay: 'Payment to collect' }; const l = DISP_SETS[k](T, M); return { title: names[k], sub: `${l.length} orders${k === 'pay' ? ' · ' + inr(l.reduce((t, x) => t + x.bal, 0)) + ' to collect' : ''}`, html: tbl(dispCols, dispRows(l)) }; },
+  'disp-exec': (T, M, who) => { const l = S.disp.filter(x => !x.done && x.exec === who); return { title: cap(who) + ' · open deliveries', sub: `${l.length} orders`, html: tbl(dispCols, dispRows(l)) }; },
+  'comp': (T, M, k) => { const names = { un: 'Unresolved complaints', open: 'Complaints not started', prog: 'Complaints in progress', wait: 'Waiting for your approval', res: `Resolved in ${monthLabel(M)}`, logged: `Logged in ${monthLabel(M)}` }; const l = COMP_SETS[k](T, M); return { title: names[k], sub: `${l.length} complaints`, html: tbl(compCols, compRows(l)) }; }
+};
+let openKey = null, hist = [];
+function openDetail(k, fromModal) { if (fromModal && openKey) hist.push(openKey); else hist = []; $('#mBack').hidden = !hist.length; openKey = k; $('#mSearch').value = ''; $('#modal').hidden = false; drawDetail(); $('#mClose').focus(); }
+function drawDetail() {
+  if (!openKey) return;
+  const [name, arg] = openKey.split(':'), fn = DETAIL[name];
+  const T = today(), M = $('#month').value || T.slice(0, 7);
+  const needs = { walk: S.walk, queue: true, sales: S.sales, disp: S.disp, comp: S.comp }[name.split('-')[0]];
+  if (!fn || !needs) { $('#mTitle').textContent = 'Loading…'; $('#mSub').textContent = ''; $('#mBody').innerHTML = ''; return; }
+  const r = fn(T, M, arg);
+  $('#mTitle').textContent = r.title; $('#mSub').textContent = r.sub || '';
+  $('#mBody').innerHTML = r.html; filterDetail();
+}
+function filterDetail() { const q = key($('#mSearch').value); document.querySelectorAll('#mBody tbody tr').forEach(tr => { tr.hidden = q && !key(tr.textContent).includes(q); }); }
+const closeDetail = () => { $('#modal').hidden = true; openKey = null; hist = []; };
+$('#mBack').addEventListener('click', () => { const k = hist.pop(); $('#mBack').hidden = !hist.length; if (k) { openKey = k; $('#mSearch').value = ''; drawDetail(); } });
+$('#mClose').addEventListener('click', closeDetail);
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeDetail(); });
+$('#mSearch').addEventListener('input', filterDetail);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#modal').hidden) closeDetail();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr[data-open],div[data-open]')) { e.preventDefault(); openDetail(e.target.dataset.open, !!e.target.closest('#modal')); }
+});
+document.addEventListener('click', e => { const t = e.target.closest('[data-open]'); if (t) openDetail(t.dataset.open, !!t.closest('#modal')); });
+
+// ================= RENDERING =================
+const empty = src => `<p class="muted">${S.err[src] ? 'Could not read this data. Check the database read rules and the internet connection.' : 'Loading live data…'}</p>`;
+const prevVals = {};
+function tile(id, cls, label, value, sub, open, alert) {
+  return `<div class="kpi ${cls}${alert ? ' alert' : ''}" data-k="${id}" data-open="${esc(open)}" role="button" tabindex="0"><div class="kl">${esc(label)}</div><div class="kv">${esc(value)}</div><div class="ks">${esc(sub)}</div><span class="open">View list →</span></div>`;
+}
+const naTile = (id, cls, label, src) => `<div class="kpi ${cls}" data-k="${id}"><div class="kl">${esc(label)}</div><div class="kv">—</div><div class="ks">${S.err[src] ? 'Could not read data' : 'Loading…'}</div></div>`;
+function countUp(el, from, to) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const t0 = performance.now(), dur = 700;
+  const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+function animateTiles() {
+  document.querySelectorAll('.kpi[data-k]').forEach(t => {
+    const v = t.querySelector('.kv').textContent, k = t.dataset.k, old = prevVals[k];
+    if (old !== undefined && old !== v && old !== '—') {
+      t.classList.add('bump');
+      if (/^\d+$/.test(old) && /^\d+$/.test(v)) countUp(t.querySelector('.kv'), +old, +v);
+    }
+    prevVals[k] = v;
+  });
+}
+const charts = {};
+function chart(id, cfg) {
+  if (typeof Chart === 'undefined') return;
+  const c = charts[id];
+  if (c) { c.data = cfg.data; c.options = cfg.options; c.update(); return; }
+  charts[id] = new Chart(document.getElementById(id), cfg);
+}
+const baseOpts = () => ({
+  maintainAspectRatio: false, animation: { duration: 600 },
+  plugins: { legend: { position: 'bottom', labels: { color: css('--dim'), boxWidth: 12, usePointStyle: true } } },
+  scales: { x: { stacked: false, ticks: { color: css('--dim') }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: css('--dim') }, grid: { color: css('--rule') } } }
+});
+
+function renderStatus() {
+  const set = (id, ok, err) => { const el = $(id); el.className = 'dot' + (err ? ' err' : ok ? ' ok' : ''); el.title = 'Open the full page in a new tab · data ' + (err ? 'could not be read' : ok ? 'live' : 'loading'); };
+  $('#d-walk').href = LINKS.walk; $('#d-sales').href = LINKS.sales; $('#d-disp').href = LINKS.disp;
+  set('#d-walk', S.walk, S.err.walk);
+  set('#d-sales', S.sales, S.err.sales);
+  set('#d-disp', S.disp && S.comp, S.err.disp || S.err.comp);
+  Object.keys(LINKS).forEach(k => { const el = $('#l-' + k); if (el) el.innerHTML = LINKS[k] ? `<a href="${esc(LINKS[k])}" target="_blank" rel="noopener">Open full page ↗</a>` : ''; });
+}
+
+function renderKpis(W, SA, D, C, M) {
+  const mShort = MS[+M.slice(5, 7) - 1];
+  $('#kpis').innerHTML = [
+    W ? tile('w', 'k-walk', 'Walk-ins today', W.today.n, `${W.today.b} billed · ${W.today.x} missed · ${fp(W.today.conv)} converted`, 'walk-today') : naTile('w', 'k-walk', 'Walk-ins today', 'walk'),
+    SA ? tile('s', 'k-sales', `Net sales, ${mShort}`, short(SA.net), `${fp(SA.tp)} of ${short(S.storeT)} target`, 'sales-people') : naTile('s', 'k-sales', 'Net sales', 'sales'),
+    D ? tile('d', 'k-del', 'Deliveries due today', D.due.length, `${D.late.length} overdue · ${D.tom.length} tomorrow`, D.late.length ? 'disp:late' : 'disp:due', D.late.length > 0) : naTile('d', 'k-del', 'Deliveries due today', 'disp'),
+    C ? tile('c', 'k-comp', 'Open complaints', C.un.length, C.wait.length ? `${C.wait.length} waiting for your approval` : `${C.open.length} not started · ${C.prog.length} in progress`, C.wait.length ? 'comp:wait' : 'comp:un', C.wait.length > 0) : naTile('c', 'k-comp', 'Open complaints', 'comp'),
+    D ? tile('p', 'k-pay', 'Payment to collect', short(D.balAmt), `${D.pay.length} bill${D.pay.length === 1 ? '' : 's'} with balance due`, 'disp:pay') : naTile('p', 'k-pay', 'Payment to collect', 'disp')
+  ].join('');
+  animateTiles();
+}
+
+function renderWalk(W, M) {
+  if (!W) { $('#walk-top').innerHTML = empty('walk'); $('#walk-month').innerHTML = ''; $('#walk-table').innerHTML = ''; return; }
+  const q = S.queue, free = q.filter(x => x.s === 'free');
+  let pos = 0;
+  const qrows = q.map(x => {
+    if (x.s === 'free') pos++;
+    const cls = x.s === 'busy' ? 'busy' : x.s === 'break' ? 'brk' : pos === 1 ? 'first' : '';
+    const st = x.s === 'free' ? (pos === 1 ? 'Next' : `${pos - 1} ahead`) : x.s === 'busy' ? `With customer${x.t ? ' · ' + mins(x.t) : ''}${x.ack ? '' : ' · alerted'}` : 'On break';
+    return `<div class="qrow ${cls}"><span class="qp">${x.s === 'free' ? pos : x.s === 'busy' ? '•' : '–'}</span><b>${esc(x.n)}</b><span class="qs">${esc(st)}</span></div>`;
+  }).join('');
+  const busyNow = new Set(q.filter(x => x.s === 'busy').map(x => key(x.n)));
+  const att = W.todayPeople.map(p => `<button type="button" data-open="walk-person:${esc(p.who)}"><span class="an">${esc(p.who)}${busyNow.has(p.who) ? '<span class="busy-dot" title="With a customer now"></span>' : ''}</span><span class="ac">${p.n}</span><span class="ad">${p.n ? `${p.b} billed · ${p.x} missed` : 'no customer yet'}${p.last ? ' · last ' + esc(p.last) : ''}</span><span class="split"><i style="width:${p.n ? p.b / p.n * 100 : 0}%"></i></span></button>`).join('');
+  $('#walk-top').innerHTML = `<div class="walk-grid">
+    <div class="next" data-open="queue" role="button" tabindex="0">
+      <div class="nl">NEXT TO ATTEND THE CUSTOMER</div>
+      <div class="nn">${esc(free[0] ? free[0].n : q.length ? 'All busy' : 'No one checked in')}</div>
+      <div class="nt">${free.length > 1 ? 'then ' + esc(free.slice(1, 4).map(x => x.n).join(' → ')) : q.length ? '' : 'Salesmen join the queue when they check in on the walk-in page'}</div>
+      ${q.length ? `<div class="qlist">${qrows}</div>` : ''}
+    </div>
+    <div><p class="att-h">Customers attended today · tap a name for details</p>${att ? `<div class="att">${att}</div>` : '<p class="muted">No walk-ins logged today yet.</p>'}</div>
+  </div>`;
+  $('#walk-month').innerHTML = `<div class="stats">${stat(`Walk-ins, ${MS[+M.slice(5, 7) - 1]}`, W.month.n, 'walk-month')}${stat('Billed', W.month.b, 'walk-month:billed', 'good')}${stat('Missed', W.month.x, 'walk-month:missed', W.month.x ? 'bad' : '')}${stat('Conversion', fp(W.month.conv, 1), 'walk-month')}</div>`;
+  chart('c-walk', {
+    type: 'bar',
+    data: { labels: W.days.map((_, i) => i + 1), datasets: [
+      { label: 'Billed', data: W.days.map(d => d.b), backgroundColor: '#4f46e5', borderRadius: 4 },
+      { label: 'Missed', data: W.days.map(d => d.x), backgroundColor: css('--miss'), borderRadius: 4 }] },
+    options: (o => { o.scales.x.stacked = o.scales.y.stacked = true; o.scales.y.ticks.precision = 0; return o; })(baseOpts())
+  });
+  const avg = W.month.conv;
+  $('#walk-table').innerHTML = W.people.length ? `<table><thead><tr><th>Salesman, ${esc(MS[+M.slice(5, 7) - 1])}</th><th class="n">Walk-ins</th><th class="n">Billed</th><th class="n hide-s">Missed</th><th class="n">Conversion</th></tr></thead><tbody>
+    ${W.people.map(p => `<tr class="click" data-open="walk-person:${esc(p.who)}" tabindex="0"><td class="cap">${esc(p.who)}</td><td class="n">${p.n}</td><td class="n">${p.b}</td><td class="n hide-s">${p.x}</td><td class="n"><span class="${avg !== null && p.conv < avg - 5 ? 'red' : ''}">${fp(p.conv, 1)}</span>${bar(p.conv, avg !== null && p.conv < avg - 5)}</td></tr>`).join('')}
+    </tbody></table>` : '<p class="muted">No walk-ins logged this month.</p>';
+}
+
+function renderSales(SA, M) {
+  if (!SA) { $('#sales-top').innerHTML = empty('sales'); $('#sales-table').innerHTML = ''; return; }
+  const ch = SA.prev ? pct(SA.net - SA.prev, Math.abs(SA.prev)) : null;
+  $('#sales-top').innerHTML = `<div class="big"><b>${esc(short(SA.net))}</b><span>net sales in ${esc(monthLabel(M))}${ch !== null ? ` · <span class="${ch < 0 ? 'red' : ''}">${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch).toFixed(1)}% vs last month</span>` : ''}</span></div>
+    <div class="prog" style="margin:8px 0 4px" title="${esc(fp(SA.tp, 1))} of target"><i style="width:${Math.min(100, Math.max(0, SA.tp || 0))}%"></i></div>
+    <div class="muted">${esc(fp(SA.tp, 1))} of the ${esc(short(S.storeT))} store target · ${esc(short(SA.gap))} still needed</div>
+    <div class="stats" style="margin-top:10px">${stat('Today', short(SA.todayNet), 'sales-today', 'good')}${stat('Invoices', SA.inv, 'sales-inv')}${stat('Items sold (net)', SA.qty, 'sales-products')}${stat(`Credit notes (${SA.cnCount})`, short(SA.cnAmt), 'sales-cn', SA.cnAmt > 0 ? 'bad' : '')}</div>`;
+  chart('c-sales', {
+    type: 'bar',
+    data: { labels: MS, datasets: [
+      { label: `Net sales ${SA.y}`, data: SA.year, backgroundColor: SA.year.map(v => v >= S.storeT * 0.8 ? '#10b981' : css('--miss')), borderRadius: 5, order: 2 },
+      { type: 'line', label: 'Store target', data: MS.map(() => S.storeT), borderColor: '#f59e0b', borderDash: [6, 4], borderWidth: 2, pointRadius: 0, order: 1 }] },
+    options: (o => { o.scales.y.ticks.callback = v => short(v); o.plugins.tooltip = { callbacks: { label: c => `${c.dataset.label}: ${short(c.parsed.y)}` } }; return o; })(baseOpts())
+  });
+  $('#sales-table').innerHTML = `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px">
+    <div class="scroll">${SA.people.length ? `<table><thead><tr><th>Salesman</th><th class="n">Net sales</th><th class="n">Of target</th></tr></thead><tbody>
+      ${SA.people.map(p => `<tr class="click" data-open="sales-person:${esc(p.who)}" tabindex="0"><td class="cap">${esc(p.who)}</td><td class="n">${esc(short(p.amt))}</td><td class="n"><span class="${p.tp < 80 ? 'red' : ''}">${fp(p.tp)}</span>${bar(p.tp, p.tp < 80)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No sales this month.</p>'}</div>
+    <div>${SA.prods.length ? `<table><thead><tr><th>Top products</th><th class="n">Qty</th><th class="n">Revenue</th></tr></thead><tbody>
+      ${SA.prods.map(([p, v]) => `<tr class="click" data-open="sales-prod:${esc(p)}" tabindex="0"><td>${esc(p)}</td><td class="n">${v.qty}</td><td class="n">${esc(short(v.amt))}</td></tr>`).join('')}</tbody></table>` : ''}</div></div>
+    <p class="muted" style="margin-top:8px">Individual target ${esc(short(S.indT))} a month · red = below 80% · tap any row for its bills</p>`;
+}
+
+function renderDisp(D) {
+  const el = $('#disp-body');
+  if (!D) { el.innerHTML = empty('disp'); return; }
+  const pb = (k, n, label, hot) => `<button type="button" class="${hot && n ? 'hot' : ''}" data-open="disp:${k}"><b>${n}</b><span>${esc(label)}</span></button>`;
+  el.innerHTML = `<div class="pipe">${pb('packing', D.packing.length, 'Packing pending', 1)}${pb('unappr', D.unappr.length, 'Waiting approval', 1)}${pb('ready', D.ready.length, 'Ready to go')}${pb('delivered', D.delivered.length, 'Delivered this month')}</div>
+    <div class="stats">${stat('Due today', D.due.length, 'disp:due')}${stat('Tomorrow', D.tom.length, 'disp:tom')}${stat('Overdue', D.late.length, 'disp:late', D.late.length ? 'bad' : '')}${stat('To collect', short(D.balAmt), 'disp:pay', D.balAmt > 0 ? 'bad' : '')}</div>
+    ${D.list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Customer</th><th>Bill</th><th>Area</th><th>Due</th><th class="n">Balance</th></tr></thead><tbody>
+      ${D.list.map(x => { const late = daysBetween(x.d, today()); return `<tr class="click" data-open="disp:${late > 0 ? 'late' : 'due'}" tabindex="0"><td><b>${esc(x.name)}</b></td><td>${esc(x.bill || '—')}</td><td>${esc(x.area || '—')}</td><td>${late > 0 ? `<span class="tag bad">${late} day${late === 1 ? '' : 's'} late</span>` : '<span class="tag">Today</span>'}</td><td class="n">${x.bal ? esc(short(x.bal)) : '—'}</td></tr>`; }).join('')}
+      </tbody></table></div>` : '<p class="muted">Nothing overdue or due today.</p>'}`;
+}
+
+function renderComp(C) {
+  const el = $('#comp-body');
+  if (!C) { el.innerHTML = empty('comp'); return; }
+  el.innerHTML = `<div class="stats">${stat('Not started', C.open.length, 'comp:open', C.open.length ? 'bad' : '')}${stat('In progress', C.prog.length, 'comp:prog')}${stat('Awaiting approval', C.wait.length, 'comp:wait', C.wait.length ? 'bad' : '')}${stat('Resolved this month', C.res.length, 'comp:res', 'good')}</div>
+    <div class="muted">${C.logged.length} logged this month${C.avg !== null ? ` · resolved ones took ${C.avg.toFixed(1)} days on average` : ''}</div>
+    ${C.list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Ticket</th><th>Customer</th><th>Issue</th><th class="n">Age</th><th>Status</th></tr></thead><tbody>
+      ${C.list.map(c => { const l = compLbl[c.st] || [c.st, '']; return `<tr class="click" data-open="comp:un" tabindex="0"><td>${esc(c.t || '—')}</td><td><b>${esc(c.name)}</b><br><span class="muted">${esc(c.area)}</span></td><td>${esc(c.det || '—')}</td><td class="n"><span class="${c.age > 7 ? 'red' : ''}">${isNaN(c.age) ? '—' : c.age + ' d'}</span></td><td><span class="tag ${l[1]}">${esc(l[0])}</span></td></tr>`; }).join('')}
+      </tbody></table></div>` : '<p class="muted">No unresolved complaints.</p>'}`;
+}
+
+function renderFeed() {
+  if (!feed.length) return;
+  $('#feed').innerHTML = feed.map(e => `<div class="fi"><span class="fd ${e.tone || ''}"></span><span>${esc(e.text)}</span><time>${esc(clock(e.at))}</time></div>`).join('');
+}
+
+function renderTeam(W, SA, D, M) {
+  const el = $('#team-body');
+  if (!W && !SA) { el.innerHTML = empty('sales'); return; }
+  const wm = {}, sm = {}, tm = {};
+  (W ? W.people : []).forEach(p => wm[p.who] = p);
+  (W ? W.todayPeople : []).forEach(p => tm[p.who] = p);
+  (SA ? SA.people : []).forEach(p => sm[p.who] = p);
+  const names = [...new Set([...Object.keys(wm), ...Object.keys(sm)])].filter(n => n && n !== 'admin' && n !== 'lucky')
+    .sort((a, b) => ((sm[b] || {}).amt || 0) - ((sm[a] || {}).amt || 0));
+  $('#team-note').textContent = `${monthLabel(M)} · tap a row to see that salesman's bills`;
+  el.innerHTML = names.length ? `<div class="scroll"><table style="min-width:760px"><thead><tr><th>Salesman</th><th class="n">Today</th><th class="n">Walk-ins</th><th class="n">Conversion</th><th class="n">Net sales</th><th class="n">Of target</th><th class="n">Invoices</th><th class="n">Open deliveries</th></tr></thead><tbody>
+    ${names.map(n => { const w = wm[n], s = sm[n], t = tm[n], avg = W ? W.month.conv : null; return `<tr class="click" data-open="${s ? 'sales-person' : 'walk-person'}:${esc(n)}" tabindex="0"><td class="cap">${esc(n)}</td>
+      <td class="n">${t ? t.n : 0}</td>
+      <td class="n">${w ? w.n : '—'}</td>
+      <td class="n"><span class="${w && avg !== null && w.conv < avg - 5 ? 'red' : ''}">${w ? fp(w.conv, 1) : '—'}</span></td>
+      <td class="n">${s ? esc(short(s.amt)) : '—'}</td>
+      <td class="n">${s ? `<span class="${s.tp < 80 ? 'red' : ''}">${fp(s.tp)}</span>${bar(s.tp, s.tp < 80)}` : '—'}</td>
+      <td class="n">${s ? s.inv : '—'}</td>
+      <td class="n">${D ? (D.byExec[n] || 0) : '—'}</td></tr>`; }).join('')}
+    </tbody></table></div>` : '<p class="muted">No walk-ins or sales this month yet.</p>';
+}
+
+function render() {
+  const T = today(), M = $('#month').value || T.slice(0, 7);
+  $('#sub').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + (M !== T.slice(0, 7) ? ` · showing ${monthLabel(M)}` : '');
+  renderStatus();
+  const W = walkCalc(T, M), SA = salesCalc(M), D = dispCalc(T, M), C = compCalc(T, M);
+  renderKpis(W, SA, D, C, M);
+  renderWalk(W, M); renderSales(SA, M); renderDisp(D); renderComp(C); renderTeam(W, SA, D, M); renderFeed();
+  drawDetail();
+}
+
+function tickAgo() {
+  const anyErr = Object.keys(S.err).length > 0, online = navigator.onLine !== false;
+  $('#live').className = 'live' + (anyErr || !online ? ' off' : '');
+  $('#live').textContent = !online ? 'OFFLINE' : anyErr ? 'PARTLY OFFLINE' : 'LIVE';
+  if (!lastUpdate) { $('#ago').textContent = 'connecting…'; return; }
+  const s = Math.floor((Date.now() - lastUpdate) / 1000);
+  $('#ago').textContent = `· last change ${s < 5 ? 'just now' : s < 60 ? s + ' s ago' : Math.floor(s / 60) + ' min ago'}`;
+}
+
+let started = false;
+function start() {
+  $('#gate').hidden = true; $('#app').hidden = false;
+  if (started) return;
+  started = true;
+  $('#month').value = today().slice(0, 7);
+  $('#month').addEventListener('change', render);
+  subscribe(); render();
+  setInterval(tickAgo, 1000);
+  setInterval(() => { if (today() !== qDay) subQueue(); render(); }, 30000); // refreshes "minutes with customer" and the date after midnight
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { Object.values(charts).forEach(c => c.destroy()); Object.keys(charts).forEach(k => delete charts[k]); render(); });
+}
+
+const saved = ls.get('uc_dash_pw');
+if (saved) tryLogin(saved, true);
+}
+</script>
+</body>
+</html>
